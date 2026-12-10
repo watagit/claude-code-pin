@@ -37,6 +37,12 @@ The pane closes when the last pin is removed. Pins are kept with the conversatio
 
 The pane docks beside the chat when the terminal is wide enough (about 110–144 columns).
 
+## Language
+
+Messages are in English or Japanese. By default (`auto`), `pin` follows the language of your recent prompts: Japanese if your last prompt has kana, English otherwise.
+
+To fix the language, open `/config` and set pin's `language` option to `en` or `ja`.
+
 ## License
 
 MIT

@@ -1,3 +1,4 @@
+import type { On, SessionMessage } from 'claude-code'
 import { expect, test } from 'claude-code/testing'
 
 const PANE = {
@@ -55,6 +56,7 @@ test('/pin 2 pins the second newest reply and the pane shows it', async ($, on) 
 test('unpinning the last pin closes the pane', async ($, on) => {
   let stored: unknown = [{ id: 'a', text: 'only pin', pinnedAt: 0 }]
   const closed: string[] = []
+  on('session.messages', () => ({ value: [] }))
   on('state.get', () => ({ value: { value: stored, version: 1 } }))
   on('state.set', (_, e) => {
     stored = e.value
@@ -68,4 +70,38 @@ test('unpinning the last pin closes the pane', async ($, on) => {
   await $.command.run({ ...RUN, command: 'unpin', args: '' })
   expect(stored).toEqual([])
   expect(closed).toEqual(['pins'])
+})
+
+const replies: SessionMessage[] = [
+  { role: 'user', text: 'Explain item 1', toolUses: [], uuid: 'u1' },
+  { role: 'assistant', text: 'some reply', toolUses: [], uuid: 'a1' },
+]
+
+function seed(on: On, messages: SessionMessage[]) {
+  let stored: unknown = []
+  on('session.messages', () => ({ value: messages }))
+  on('state.get', () => ({ value: { value: stored, version: 1 } }))
+  on('state.set', (_, e) => {
+    stored = e.value
+    return { value: { isSet: true, version: 2 } }
+  })
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+}
+
+test('auto answers in English after an English prompt', async ($, on) => {
+  seed(on, [...replies, { role: 'user', text: '/pin', toolUses: [], uuid: 'u2' }])
+  const ran = await $.command.run({ ...RUN, command: 'pin', args: '1' })
+  expect(JSON.stringify(ran)).toContain('Pinned: some reply')
+})
+
+test('auto answers in Japanese after a Japanese prompt', async ($, on) => {
+  seed(on, [{ role: 'user', text: '1 について解説して', toolUses: [], uuid: 'u0' }, ...replies.slice(1)])
+  const ran = await $.command.run({ ...RUN, command: 'pin', args: '1' })
+  expect(JSON.stringify(ran)).toContain('ピン留めしました: some reply')
+})
+
+test('the language option overrides the prompts', { options: { language: 'ja' } }, async ($, on) => {
+  seed(on, replies)
+  const ran = await $.command.run({ ...RUN, command: 'pin', args: '1' })
+  expect(JSON.stringify(ran)).toContain('ピン留めしました')
 })

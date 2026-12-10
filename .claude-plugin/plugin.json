@@ -1,8 +1,23 @@
 {
   "name": "pin",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Pick any of Claude's recent messages and pin it to a side pane",
-  "author": { "name": "watagit" },
+  "author": {
+    "name": "watagit"
+  },
   "license": "MIT",
-  "types": "./types/index.d.ts"
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "language": {
+      "type": "string",
+      "title": "Language",
+      "description": "Language of pin's messages. auto follows the language of your recent prompts.",
+      "default": "auto",
+      "options": [
+        "auto",
+        "en",
+        "ja"
+      ]
+    }
+  }
 }
