@@ -6,6 +6,10 @@ When Claude replies with a numbered list (review findings, options) and you dig 
 
 Unlike pin tools that only pin the latest reply, `pin` lets you choose from recent messages, by position or by keyword.
 
+![pin demo](docs/demo/pin-demo.gif)
+
+Full-resolution video: [docs/demo/pin-demo.mp4](docs/demo/pin-demo.mp4)
+
 ## Install
 
 At the prompt of a Claude Code terminal session:
