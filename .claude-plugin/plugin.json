@@ -1,0 +1,8 @@
+{
+  "name": "pin",
+  "version": "0.1.0",
+  "description": "Pick any of Claude's recent messages and pin it to a side pane",
+  "author": { "name": "watagit" },
+  "license": "MIT",
+  "types": "./types/index.d.ts"
+}

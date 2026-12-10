@@ -1,0 +1,5 @@
+{
+  "name": "claude-code-pin",
+  "owner": { "name": "watagit" },
+  "plugins": [{ "name": "pin", "source": "./" }]
+}
