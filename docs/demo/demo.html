@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>pin demo</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1280px; height: 720px; overflow: hidden; }
+  body {
+    background: radial-gradient(ellipse at 30% 20%, #2a2f45 0%, #14161f 70%);
+    font-family: "JetBrains Mono", "IPAGothic", "Noto Color Emoji", monospace;
+    color: #e6e6e6;
+  }
+  .scene { position: absolute; inset: 0; display: none; }
+  .scene.on { display: block; }
+
+  /* title & end cards */
+  .card { display: none; position: absolute; inset: 0; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  .card.on { display: flex; }
+  .card h1 { font-size: 88px; letter-spacing: 2px; color: #fff; }
+  .card h1 span { color: #e8916b; }
+  .card .sub { margin-top: 18px; font-size: 26px; color: #c9cbd6; font-family: "DejaVu Sans", sans-serif; }
+  .card .tag { margin-top: 10px; font-size: 18px; color: #8a8fa3; }
+  .end h2 { font-size: 30px; color: #fff; font-family: "DejaVu Sans", sans-serif; margin-bottom: 18px; }
+  .end .install { font-size: 20px; background: #0d0f15; border: 1px solid #3a3f55; border-radius: 10px; padding: 16px 26px; color: #9fe39f; }
+  .end table { margin-top: 30px; border-collapse: collapse; font-size: 18px; }
+  .end td { padding: 7px 18px; text-align: left; border-bottom: 1px solid #2b2f40; }
+  .end td:first-child { color: #e8916b; }
+  .end td:last-child { color: #c9cbd6; font-family: "DejaVu Sans", sans-serif; }
+
+  /* terminal window */
+  .win {
+    position: absolute; left: 40px; top: 22px; width: 1200px; height: 590px;
+    background: #191a21; border-radius: 12px; border: 1px solid #333849;
+    box-shadow: 0 20px 60px rgba(0,0,0,.55); overflow: hidden; display: flex; flex-direction: column;
+  }
+  .bar { height: 32px; background: #22242e; display: flex; align-items: center; padding: 0 14px; gap: 8px; flex: none; }
+  .bar i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+  .bar .t { flex: 1; text-align: center; color: #8a8fa3; font-size: 13px; margin-right: 52px; }
+  .body { flex: 1; display: flex; min-height: 0; font-size: 15px; line-height: 22px; }
+  .chat { flex: 1; display: flex; flex-direction: column; padding: 10px 18px 8px; min-width: 0; }
+  .log { flex: 1; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; }
+  .ln { white-space: pre; min-height: 22px; }
+  .user { background: #2a2c37; color: #d8d8e0; margin: 6px 0; padding: 2px 6px; border-radius: 3px; }
+  .dot { color: #fff; }
+  .dot.g { color: #4fc86b; }
+  .dim { color: #8a8fa3; }
+  .add { background: #1f3b25; color: #b8f0c0; }
+  .del { background: #45222a; color: #f5b8c0; }
+  .hl { color: #e8916b; }
+  .ok { color: #4fc86b; }
+
+  .ask { border-top: 1px solid #5865a8; padding: 8px 4px 4px; margin-top: 6px; }
+  .ask .hd { display: inline-block; background: #5865a8; color: #fff; padding: 0 8px; border-radius: 3px; margin-bottom: 4px; }
+  .ask .q { color: #fff; font-weight: bold; margin-bottom: 4px; }
+  .ask .opt { white-space: pre; color: #c9cbd6; }
+  .ask .opt.sel { color: #8fa6ff; }
+  .complete { padding: 4px 6px 0; }
+  .complete .row { white-space: pre; color: #8fa6ff; }
+  .complete .row .d { color: #8a8fa3; }
+
+  .input { border: 1px solid #555a6e; border-radius: 6px; padding: 5px 10px; margin-top: 6px; white-space: pre; }
+  .input .cur { display: inline-block; width: 9px; height: 18px; background: #e6e6e6; vertical-align: -3px; }
+  .foot { color: #6b7086; font-size: 13px; padding: 3px 4px 0; }
+
+  .pane { flex: none; overflow: hidden; border-left: 1px solid #3a3f55; background: #1c1e27; }
+  .pane .in { width: 440px; padding: 10px 16px; }
+  .pane .ph { color: #e8916b; font-weight: bold; border-bottom: 1px solid #3a3f55; padding-bottom: 6px; margin-bottom: 10px; }
+  .pin { margin-bottom: 16px; }
+  .pin .n { font-weight: bold; margin-bottom: 2px; }
+  .pin .md { white-space: pre-wrap; color: #d8d8e0; }
+
+  .caption {
+    position: absolute; left: 0; right: 0; top: 628px; height: 70px; display: flex; align-items: center; justify-content: center;
+    font-family: "DejaVu Sans", sans-serif; font-size: 27px; color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,.6);
+    transition: none;
+  }
+  .caption code { font-family: "JetBrains Mono", monospace; color: #e8916b; background: rgba(232,145,107,.12); padding: 0 8px; border-radius: 5px; margin: 0 4px; }
+</style>
+</head>
+<body>
+<div class="card" id="title">
+  <h1>📌 <span>pin</span></h1>
+  <div class="sub">Pick one of Claude's messages and pin it beside the chat</div>
+  <div class="tag">a Claude Code mod</div>
+</div>
+
+<div class="card end" id="end">
+  <h2>Install</h2>
+  <div class="install">/plugin install pin --marketplace watagit/claude-code-pin</div>
+  <table>
+    <tr><td>/pin</td><td>Pick from recent messages and pin it</td></tr>
+    <tr><td>/pin 3</td><td>Pin the 3rd most recent message</td></tr>
+    <tr><td>/pin &lt;keyword&gt;</td><td>Pin the latest message with the keyword</td></tr>
+    <tr><td>/unpin [all]</td><td>Remove pins</td></tr>
+    <tr><td>/pins</td><td>Reopen the pane</td></tr>
+  </table>
+</div>
+
+<div class="scene" id="term">
+  <div class="win">
+    <div class="bar"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i><div class="t">~/my-app — claude</div></div>
+    <div class="body">
+      <div class="chat">
+        <div class="log" id="log"></div>
+        <div id="popup"></div>
+        <div class="input" id="input"></div>
+        <div class="foot" id="foot">? for shortcuts</div>
+      </div>
+      <div class="pane" id="pane"><div class="in"><div class="ph">Pinned</div><div id="pins"></div></div></div>
+    </div>
+  </div>
+  <div class="caption" id="caption"></div>
+</div>
+
+<script>
+const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+const L = (html, cls = '') => ({ html, cls })
+const user = text => L('&gt; ' + esc(text), 'user')
+const say = text => L('<span class="dot">●</span> ' + text)
+const tool = text => L('<span class="dot g">●</span> ' + text)
+const res = text => L('<span class="dim">  ⎿  ' + text + '</span>')
+const plain = (text, cls = '') => L(text, cls)
+
+const REVIEW = [
+  say('Here is the review. I found 4 issues:'),
+  plain('  1. <span class="hl">auth.ts:42</span> Token expiry check is reversed'),
+  plain('  2. <span class="hl">api.ts:88</span>  No response is sent on error'),
+  plain('  3. <span class="hl">db.ts:15</span>   The connection is never closed'),
+  plain('  4. <span class="hl">utils.ts:7</span> An unused import is left'),
+  plain(''),
+]
+const REVIEW_MD = 'Here is the review. I found 4 issues:\n\n1. auth.ts:42 Token expiry check is reversed\n2. api.ts:88  No response is sent on error\n3. db.ts:15   The connection is never closed\n4. utils.ts:7 An unused import is left'
+
+const FIX1 = [
+  say('I\'ll start with issue 1. Checking line 42 of auth.ts.'),
+  tool('<b>Read</b>(src/auth.ts)'),
+  res('Read 120 lines'),
+  tool('<b>Update</b>(src/auth.ts)'),
+  res('Updated src/auth.ts with 1 addition and 1 removal'),
+  plain('      <span class="dim">40</span>   const now = Date.now()'),
+  plain('      <span class="dim">41</span>   if (!token) return false', ''),
+  plain('      <span class="dim">42</span> - return token.expiresAt &lt; now', 'del'),
+  plain('      <span class="dim">42</span> + return token.expiresAt &gt; now', 'add'),
+  plain('      <span class="dim">43</span> }'),
+  say('Running the tests.'),
+  tool('<b>Bash</b>(npm test)'),
+  res('<span class="ok">✓</span> auth.test.ts (12 tests)'),
+  res('<span class="ok">✓</span> api.test.ts (8 tests)'),
+  res('Tests  20 passed (20)'),
+  say('Fixed auth.ts and the tests pass. Issue 2 is next.'),
+  plain(''),
+]
+
+const FIX2 = [
+  tool('<b>Read</b>(src/api.ts)'),
+  res('Read 214 lines'),
+  tool('<b>Update</b>(src/api.ts)'),
+  res('Updated src/api.ts with 3 additions'),
+  plain('      <span class="dim">87</span>   } catch (err) {'),
+  plain('      <span class="dim">88</span> +   logger.error(err)', 'add'),
+  plain('      <span class="dim">89</span> +   res.status(500).json({ error: "internal" })', 'add'),
+  plain('      <span class="dim">90</span> +   return', 'add'),
+  plain('      <span class="dim">91</span>   }'),
+  tool('<b>Bash</b>(npm test)'),
+  res('Tests  21 passed (21)'),
+  say('Fixed issue 2. Moving on to issue 3 in db.ts.'),
+  plain(''),
+]
+
+const ASK_OPTS = [
+  '1: Fixed auth.ts and the tests pass. Issue 2 is next.',
+  '2: Running the tests.',
+  '3: I\'ll start with issue 1. Checking line 42 of auth.ts.',
+  '4: Here is the review. I found 4 issues: 1. auth.ts:42 The…',
+  '5. Type something.',
+]
+
+// ---- timeline -------------------------------------------------------------
+const steps = []
+let cursor = 0
+const at = (dur, fn) => { steps.push({ start: cursor, dur, fn }); cursor += dur }
+const wait = ms => at(ms, () => {})
+const type = (text, cps = 14) => at(Math.ceil(text.length * 1000 / cps) + 150, (s, t) => {
+  s.input = text.slice(0, Math.floor(t * cps / 1000))
+})
+const submit = (line, extra = 350) => at(extra, (s, t) => { s.input = ''; s.log.push(line) })
+const stream = (lines, each = 140) => at(lines.length * each, (s, t) => {
+  const n = Math.min(lines.length, Math.floor(t / each) + 1)
+  s.log.push(...lines.slice(0, n))
+})
+const caption = text => at(0, s => { s.captionText = text })
+
+// title
+at(3200, (s, t) => { s.scene = t < 3200 ? 'title' : 'term' })
+// setup
+caption('Ask Claude for a code review and you get a numbered list')
+wait(500)
+type('Review the changes on this branch')
+submit(user('Review the changes on this branch'))
+wait(700)
+stream(REVIEW, 220)
+wait(1800)
+caption('You work through it one item at a time…')
+type('Fix them one by one, starting with 1')
+submit(user('Fix them one by one, starting with 1'))
+wait(400)
+caption('…and the list soon scrolls out of view')
+stream(FIX1, 260)
+wait(2200)
+// /pin
+caption('<code>/pin</code> lets you pick an earlier message and pin it')
+type('/pin', 8)
+at(900, s => { s.popup = { kind: 'complete' } })
+submit(plain('<span class="dim">&gt; /pin</span>'), 300)
+at(1500, s => { s.popup = { kind: 'ask', sel: 0 } })
+caption('Choose from the 4 most recent, or type a number or keyword')
+at(450, s => { s.popup = { kind: 'ask', sel: 1 } })
+at(450, s => { s.popup = { kind: 'ask', sel: 2 } })
+at(1300, s => { s.popup = { kind: 'ask', sel: 3 } })
+at(0, s => { s.popup = null; s.log.push(res('Pinned: Here is the review. I found 4 issues: 1…'), plain('')) })
+caption('The message stays in a pane beside the chat')
+at(600, (s, t) => { s.pane = t / 600; s.pins = [REVIEW_MD] })
+wait(2600)
+// continue working
+caption('Keep working: the list stays in view')
+type('Now fix issue 2')
+submit(user('Now fix issue 2'))
+wait(400)
+stream(FIX2, 260)
+wait(1800)
+// keyword
+caption('Or pin directly with <code>/pin 1</code> or <code>/pin &lt;keyword&gt;</code>')
+type('/pin fixed issue 2', 10)
+submit(plain('<span class="dim">&gt; /pin fixed issue 2</span>'), 300)
+at(0, s => { s.log.push(res('Pinned: Fixed issue 2. Moving on to issue 3 in …'), plain('')) })
+at(0, s => { s.pins = [REVIEW_MD, 'Fixed issue 2. Moving on to issue 3 in db.ts.'] })
+wait(3000)
+// unpin
+caption('<code>/unpin</code> removes pins; the pane closes with the last one')
+type('/unpin all', 10)
+submit(plain('<span class="dim">&gt; /unpin all</span>'), 300)
+at(0, s => { s.log.push(res('Removed every pin.'), plain('')) })
+at(600, (s, t) => { s.pane = 1 - t / 600; if (t >= 600) s.pins = [] })
+wait(1800)
+at(6500, s => { s.scene = 'end' })
+const TOTAL = cursor
+window.TOTAL = TOTAL
+
+// ---- render ---------------------------------------------------------------
+const $ = id => document.getElementById(id)
+const ease = x => x < 0 ? 0 : x > 1 ? 1 : 1 - Math.pow(1 - x, 3)
+
+function stateAt(ms) {
+  const s = { scene: 'term', log: [], input: '', popup: null, pane: 0, pins: [], captionText: '' }
+  for (const st of steps) {
+    if (ms < st.start) break
+    st.fn(s, Math.min(ms - st.start, st.dur))
+    if (st.fn.length < 2 || ms >= st.start + st.dur) { /* settled */ }
+  }
+  return s
+}
+
+function render(ms) {
+  const s = stateAt(ms)
+  $('title').classList.toggle('on', s.scene === 'title')
+  $('end').classList.toggle('on', s.scene === 'end')
+  $('term').classList.toggle('on', s.scene === 'term')
+  $('log').innerHTML = s.log.map(l => `<div class="ln ${l.cls}">${l.html}</div>`).join('')
+  const blink = Math.floor(ms / 530) % 2 === 0 || s.input !== ''
+  $('input').innerHTML = '&gt; ' + esc(s.input) + (blink ? '<span class="cur"></span>' : '')
+  let pop = ''
+  if (s.popup && s.popup.kind === 'complete') {
+    pop = '<div class="complete">' +
+      '<div class="row">/pin    <span class="d">Pin one of Claude\'s messages (/pin [N back | keyword])</span></div>' +
+      '<div class="row"><span class="d">/pins   Open the pinned pane</span></div></div>'
+  } else if (s.popup && s.popup.kind === 'ask') {
+    pop = '<div class="ask"><div class="hd">☐ Pin</div>' +
+      '<div class="q">Which message do you want to pin? (Type a number or keyword under Other)</div>' +
+      ASK_OPTS.map((o, i) => `<div class="opt ${i === s.popup.sel ? 'sel' : ''}">${i === s.popup.sel ? '❯' : ' '} ${esc(i < 4 ? (i + 1) + '. ' + o : o)}</div>`).join('') +
+      '</div>'
+  }
+  $('popup').innerHTML = pop
+  $('foot').textContent = s.popup && s.popup.kind === 'ask' ? 'Enter to select · ↑/↓ to navigate · Esc to cancel' : '? for shortcuts'
+  $('pane').style.width = Math.round(ease(s.pane) * 440) + 'px'
+  $('pane').style.borderLeftWidth = s.pane > 0 ? '1px' : '0'
+  $('pins').innerHTML = s.pins.map((p, i) => `<div class="pin"><div class="n">📌 ${i + 1}</div><div class="md">${esc(p)}</div></div>`).join('')
+  $('caption').innerHTML = s.scene === 'term' ? s.captionText : ''
+}
+window.render = render
+
+if (!location.search.includes('capture')) {
+  const t0 = performance.now()
+  const loop = () => { render((performance.now() - t0) % TOTAL); requestAnimationFrame(loop) }
+  loop()
+} else {
+  render(0)
+}
+</script>
+</body>
+</html>
