@@ -1,7 +1,7 @@
-import { atom, read } from 'claude-code'
+import { atom, read, update } from 'claude-code'
 import type { Elements, EngineInterface, Register, SessionMessage } from 'claude-code'
 
-import type { Pin } from '../types'
+import type { Candidate, Pin } from '../types'
 import { MESSAGES, configuredLang, resolveLang } from './i18n'
 import type { Lang } from './i18n'
 import { asInline, asRecords, columnWidths, maxRowLines, splitTables } from './table'
@@ -11,6 +11,11 @@ const PANE = 'pins'
 const TITLE = 'Pinned'
 const pinsRef = { plugin: 'pin', key: 'pins' } as const
 const pins = atom(pinsRef, [] as Pin[])
+
+const PICKER = 'pin-picker'
+const QUERY = 'query'
+const candidates = atom({ plugin: 'pin', key: 'candidates' } as const, [] as Candidate[])
+const focused = atom({ plugin: 'pin', key: 'focused' } as const, '')
 
 const CANDIDATES = 4
 const SCAN = 60
@@ -28,6 +33,37 @@ async function save($: EngineInterface, list: Pin[]) {
 async function currentPins($: EngineInterface): Promise<Pin[]> {
   const held = await $.state.get(pinsRef)
   return 'value' in held && held.value ? held.value : []
+}
+
+// Best effort: a pick must not be lost because the transcript could not scroll.
+const reveal = ($: EngineInterface, id: string, block: 'nearest' | 'end') =>
+  $.ui.scroll({ to: { requestId: id }, block }).catch(() => undefined)
+
+type Picked = { kind: 'answer'; answer: string } | { kind: 'cancelled' } | { kind: 'unavailable' }
+
+async function pickInPane($: EngineInterface, list: Candidate[], title: string): Promise<Picked> {
+  await update($, candidates, () => list)
+  try {
+    const opened = await $.ui.open({
+      id: PICKER,
+      title,
+      focus: true,
+      closeOnEscape: true,
+      rows: list.length * 2 + 3,
+      wait: true,
+    })
+    if (!opened.isPlaced) {
+      await $.ui.close({ id: PICKER })
+      return { kind: 'unavailable' }
+    }
+    return typeof opened.value === 'string'
+      ? { kind: 'answer', answer: opened.value }
+      : { kind: 'cancelled' }
+  } finally {
+    await update($, focused, () => '')
+    const newest = list[0]
+    if (newest) await reveal($, newest.id, 'end')
+  }
 }
 
 const JUSTIFY = { left: 'flex-start', center: 'center', right: 'flex-end' } as const
@@ -123,12 +159,17 @@ export const register: Register = (on, options) => {
       if (labels.length === 1) {
         chosen = replies[0]
       } else {
+        const shown = replies
+          .slice(0, CANDIDATES)
+          .map((m, i) => ({ id: m.uuid ?? `${i + 1}`, preview: preview(m.text) }))
+        const picked = await pickInPane($, shown, t.pickerTitle)
+        if (picked.kind === 'cancelled') return { text: t.cancelled }
         let answer: string
         try {
-          answer = await $.ui.ask(t.pickQuestion, {
-            options: labels,
-            header: 'Pin',
-          })
+          answer =
+            picked.kind === 'answer'
+              ? picked.answer
+              : await $.ui.ask(t.pickQuestion, { options: labels, header: 'Pin' })
         } catch {
           return { text: t.cancelled }
         }
@@ -175,6 +216,64 @@ export const register: Register = (on, options) => {
     const t = MESSAGES[paneLang]
     await $.ui.open({ id: PANE, title: TITLE })
     return { text: t.paneOpened }
+  })
+
+  on('ui.focus', { requestId: PICKER }, async ($, e, next) => {
+    const moved = await next(e)
+    if (moved.deny === undefined) await update($, focused, () => e.element ?? '')
+    return moved
+  })
+
+  // The engine lets a plugin scroll the transcript from a key press, but not from ui.focus.
+  on('ui.key', { requestId: PICKER, key: ['up', 'down'] }, async ($, e, next) => {
+    const list = await read($, candidates)
+    const current = await read($, focused)
+    const index = current === QUERY ? list.length : list.findIndex(c => c.id === current)
+    const target = index < 0 ? undefined : list[index + (e.key === 'down' ? 1 : -1)]
+    if (!target) return next(e)
+    await reveal($, target.id, 'nearest')
+    await $.ui.focus({ requestId: PICKER, key: target.id })
+    return {}
+  })
+
+  on('ui.render', { component: 'AssistantMessage' }, async ($, e, next) => {
+    if ((await read($, focused)) !== e.requestId) return next(e)
+    const { Box } = $.ui.resolve(e)
+    return (
+      <Box flexDirection="column" backgroundColor="diffAdded">
+        {await next(e)}
+      </Box>
+    )
+  })
+
+  on('ui.render', { component: 'Pane', requestId: PICKER }, async ($, e) => {
+    const { Box, Text, Button, Input } = $.ui.resolve(e)
+    const t = MESSAGES[paneLang]
+    const list = await read($, candidates)
+    const close = (value: string) => $.ui.close({ id: PICKER, value })
+    return (
+      <Box flexDirection="column">
+        <Text bold>{t.pickerTitle}</Text>
+        {list.map((c, i) => (
+          <Button
+            key={c.id}
+            plain
+            hotkey={`${i + 1}`}
+            label={c.preview}
+            autoFocus={i === 0 ? true : undefined}
+            onPress={() => close(`${i + 1}`)}
+          />
+        ))}
+        <Input
+          key={QUERY}
+          placeholder={t.queryPlaceholder}
+          onSubmit={value => {
+            if (value.trim() !== '') void close(value)
+          }}
+        />
+        <Text dimColor>{t.pickerHint}</Text>
+      </Box>
+    )
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
