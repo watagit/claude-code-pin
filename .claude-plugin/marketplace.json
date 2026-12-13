@@ -1,5 +1,6 @@
 {
   "name": "claude-code-pin",
+  "description": "Pin Claude's messages to a side pane in Claude Code",
   "owner": { "name": "watagit" },
   "plugins": [{ "name": "pin", "source": "./" }]
 }
