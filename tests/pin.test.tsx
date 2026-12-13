@@ -1,5 +1,6 @@
 import type { On, SessionMessage } from 'claude-code'
 import { expect, test } from 'claude-code/testing'
+import type { Engine } from 'claude-code/testing'
 
 const PANE = {
   plugin: 'pin',
@@ -230,4 +231,47 @@ test('/pin falls back to the question dialog where no pane can be drawn', async 
   }))
   await $.command.run({ ...RUN, command: 'pin', args: '' })
   expect(JSON.stringify(state.get('pins'))).toContain('oldest')
+})
+
+const TABLE = [
+  '| 方法 | 分かること | 精度 |',
+  '| --- | --- | --- |',
+  '| **Usage タブ** | インストール数、アクティブ数、継続率、掲載ページの閲覧、バージョン別の利用 | 日次更新 |',
+  '| `a \\| b` | 任意 | 非推奨 |',
+].join('\n')
+
+async function mountPin($: Engine, on: On, text: string, bodyColumns = 60) {
+  on('state.get', () => ({ value: { value: [{ id: 'a', text, pinnedAt: 0 }], version: 1 } }))
+  const ui = await $.ui.mount({ ...PANE, props: { ...PANE.props, bodyColumns }, surface: 'terminal' })
+  const markdown = (await ui.findAll({ type: 'Markdown' })).map(found => found.props.text)
+  const rules = (await ui.findAll({ type: 'Text', text: /^[┌├└]/ })).map(found => found.text)
+  await ui.unmount()
+  return { markdown, rules }
+}
+
+test('a pinned table is drawn within the pane, cell by cell', async ($, on) => {
+  const { markdown, rules } = await mountPin($, on, `before\n\n${TABLE}\n\nafter`)
+  expect(rules.map(rule => rule.length)).toEqual([60, 60, 60, 60])
+  expect(markdown[0]).toBe('before')
+  expect(markdown).toContain('**Usage タブ**')
+  expect(markdown).toContain('`a | b`')
+  expect(markdown.at(-1)).toBe('after')
+})
+
+test('a table too wide for the pane is drawn as records', async ($, on) => {
+  const { markdown, rules } = await mountPin($, on, TABLE, 20)
+  expect(rules).toEqual([])
+  expect(markdown.join('\n')).toContain('**精度:** 非推奨')
+})
+
+test('a table inside a code fence stays code', async ($, on) => {
+  const fenced = `\`\`\`\n${TABLE}\n\`\`\``
+  expect(await mountPin($, on, fenced)).toEqual({ markdown: [fenced], rules: [] })
+})
+
+test('the desktop app draws the table itself', async ($, on) => {
+  on('state.get', () => ({ value: { value: [{ id: 'a', text: TABLE, pinnedAt: 0 }], version: 1 } }))
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect((await ui.find({ type: 'Markdown' }))?.props.text).toBe(TABLE)
+  await ui.unmount()
 })
