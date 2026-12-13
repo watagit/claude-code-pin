@@ -1,9 +1,11 @@
 import { atom, read } from 'claude-code'
-import type { EngineInterface, Register, SessionMessage } from 'claude-code'
+import type { Elements, EngineInterface, Register, SessionMessage } from 'claude-code'
 
 import type { Pin } from '../types'
 import { MESSAGES, configuredLang, resolveLang } from './i18n'
 import type { Lang } from './i18n'
+import { asInline, asRecords, columnWidths, maxRowLines, splitTables } from './table'
+import type { Table } from './table'
 
 const PANE = 'pins'
 const TITLE = 'Pinned'
@@ -26,6 +28,53 @@ async function save($: EngineInterface, list: Pin[]) {
 async function currentPins($: EngineInterface): Promise<Pin[]> {
   const held = await $.state.get(pinsRef)
   return 'value' in held && held.value ? held.value : []
+}
+
+const JUSTIFY = { left: 'flex-start', center: 'center', right: 'flex-end' } as const
+
+function drawTable({ Box, Text, Markdown }: Elements['terminal'], table: Table, columns: number) {
+  const widths = columnWidths(table, columns - table.indent)
+  if (!widths) return <Markdown text={asRecords(table)} />
+
+  const rule = (left: string, middle: string, right: string) => (
+    <Text>{left + widths.map(width => '─'.repeat(width)).join(middle) + right}</Text>
+  )
+  const row = (cells: string[], isHeader: boolean) => {
+    // Row height is only known once the cells wrap, so each bar is overlong and clipped to its row.
+    const lines = Array(maxRowLines(cells, widths)).fill('│').join('\n')
+    const bar = () => (
+      <Box width={1} flexShrink={0} overflow="hidden">
+        <Box position="absolute" top={0} left={0}>
+          <Text>{lines}</Text>
+        </Box>
+      </Box>
+    )
+    return (
+      <Box flexDirection="row">
+        {bar()}
+        {cells.map((cell, i) => [
+          <Box
+            width={widths[i]}
+            flexShrink={0}
+            paddingX={1}
+            alignItems="center"
+            justifyContent={JUSTIFY[isHeader ? 'center' : (table.align[i] ?? 'left')]}
+          >
+            {cell === '' ? <Text> </Text> : <Markdown text={asInline(cell)} />}
+          </Box>,
+          bar(),
+        ])}
+      </Box>
+    )
+  }
+  return (
+    <Box flexDirection="column" marginLeft={table.indent}>
+      {rule('┌', '┬', '┐')}
+      {row(table.header, true)}
+      {table.rows.map(cells => [rule('├', '┼', '┤'), row(cells, false)])}
+      {rule('└', '┴', '┘')}
+    </Box>
+  )
 }
 
 export const register: Register = (on, options) => {
@@ -130,6 +179,18 @@ export const register: Register = (on, options) => {
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Text, Markdown } = $.ui.resolve(e)
+    // The terminal's Markdown sizes a table to the whole terminal, not to the pane.
+    const body = (text: string) => {
+      if (e.surface !== 'terminal') return <Markdown text={text} />
+      const elements = $.ui.resolve(e)
+      return (
+        <Box flexDirection="column" rowGap={1}>
+          {splitTables(text).map(block =>
+            block.kind === 'table' ? drawTable(elements, block, e.props.bodyColumns) : <Markdown text={block.text} />,
+          )}
+        </Box>
+      )
+    }
     const list = await read($, pins)
     if (list.length === 0) {
       return (
@@ -143,7 +204,7 @@ export const register: Register = (on, options) => {
         {list.map((p, i) => (
           <Box flexDirection="column" marginBottom={1}>
             <Text bold>📌 {i + 1}</Text>
-            <Markdown text={p.text} />
+            {body(p.text)}
           </Box>
         ))}
       </Box>
