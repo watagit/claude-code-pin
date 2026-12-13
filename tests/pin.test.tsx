@@ -128,3 +128,106 @@ test('the language option overrides the prompts', { options: { language: 'ja' } 
   const ran = await $.command.run({ ...RUN, command: 'pin', args: '1' })
   expect(JSON.stringify(ran)).toContain('ピン留めしました')
 })
+
+const PICKER = {
+  ...PANE,
+  requestId: 'pin-picker',
+  props: { ...PANE.props, title: 'Pin which message?', isFocused: true },
+} as const
+
+const REPLY = {
+  plugin: 'pin',
+  component: 'AssistantMessage',
+  surface: 'terminal',
+  props: { text: 'a reply', isFirstOfReply: true },
+} as const
+
+const three: SessionMessage[] = [
+  { role: 'assistant', text: 'oldest', toolUses: [], uuid: 'a1' },
+  { role: 'assistant', text: 'middle', toolUses: [], uuid: 'a2' },
+  { role: 'assistant', text: 'newest', toolUses: [], uuid: 'a3' },
+]
+
+function seedPicker(on: On, whilePicking: () => Promise<unknown>, isPlaced = true) {
+  const state = new Map<string, unknown>()
+  let version = 0
+  on('session.messages', () => ({ value: three }))
+  on('state.get', (_, e) => ({ value: { value: state.get(e.key), version } }))
+  on('state.set', (_, e) => {
+    state.set(e.key, e.value)
+    version += 1
+    return { value: { isSet: true, version } }
+  })
+  on('ui.focus', { plugin: '*' }, () => ({}))
+  on('ui.open', async (_, e) =>
+    e.id !== 'pin-picker'
+      ? { value: { isPlaced: true } }
+      : isPlaced
+        ? { value: { isPlaced: true, origin: { kind: 'plugin' }, value: await whilePicking() } }
+        : { value: { isPlaced: false, reason: 'no-surface' } },
+  )
+  return state
+}
+
+test('/pin highlights only the focused message, and clears it once picked', async ($, on) => {
+  const isHighlighted = async (requestId: string) => {
+    const ui = await $.ui.mount({ ...REPLY, requestId })
+    const box = await ui.find({ type: 'Box' })
+    await ui.unmount()
+    return box?.props['backgroundColor'] === 'diffAdded'
+  }
+  const during: boolean[] = []
+  const state = seedPicker(on, async () => {
+    await $.ui.focus({
+      component: 'Pane',
+      requestId: 'pin-picker',
+      plugin: 'pin',
+      element: 'a2',
+      origin: { kind: 'person' },
+    })
+    during.push(await isHighlighted('a2'), await isHighlighted('a3'))
+    return '2'
+  })
+
+  await $.command.run({ ...RUN, command: 'pin', args: '' })
+  expect(during).toEqual([true, false])
+  expect(await isHighlighted('a2')).toBe(false)
+  expect(JSON.stringify(state.get('pins'))).toContain('middle')
+})
+
+test('closing the picker without a pick pins nothing', async ($, on) => {
+  const state = seedPicker(on, async () => undefined)
+  const ran = await $.command.run({ ...RUN, command: 'pin', args: '' })
+  expect(JSON.stringify(ran)).toContain('Cancelled')
+  expect(state.get('pins')).toBeUndefined()
+})
+
+test('the picker closes with the pressed number or the typed keyword', async ($, on) => {
+  const values: unknown[] = []
+  on('state.get', (_, e) => ({
+    value: {
+      value: e.key === 'candidates' ? [{ id: 'a3', preview: 'newest' }, { id: 'a2', preview: 'middle' }] : '',
+      version: 1,
+    },
+  }))
+  on('ui.close', (_, e) => {
+    values.push(e.value)
+    return { value: undefined }
+  })
+  const ui = await $.ui.mount({ ...PICKER, surface: 'terminal' })
+  await ui.press({ key: 'a2' })
+  await ui.input({ key: 'query', text: 'oldest' })
+  await ui.input({ key: 'query', text: '  ' })
+  expect(values).toEqual(['2', 'oldest'])
+  await ui.unmount()
+})
+
+test('/pin falls back to the question dialog where no pane can be drawn', async ($, on) => {
+  const state = seedPicker(on, async () => undefined, false)
+  on('ui.close', () => ({ value: undefined }))
+  on('tool.call', { tool: 'AskUserQuestion' }, (_, e) => ({
+    result: { questions: e.questions, answers: { [e.questions[0]!.question]: '3: oldest' } },
+  }))
+  await $.command.run({ ...RUN, command: 'pin', args: '' })
+  expect(JSON.stringify(state.get('pins'))).toContain('oldest')
+})

@@ -30,7 +30,7 @@ claude plugin install pin --marketplace watagit/claude-code-pin
 
 | Command | What it does |
 | --- | --- |
-| `/pin` | Shows Claude's 4 most recent messages with a preview; the one you pick is pinned. Type a number (newest = 1) or a keyword under "Other" to reach older ones. |
+| `/pin` | Shows Claude's 4 most recent messages with a preview; the one you pick is pinned. Moving through the list with ↑↓ highlights that message in the conversation and scrolls to it. Type a number (newest = 1) or a keyword in the field below the list to reach older ones. |
 | `/pin 3` | Pins the 3rd most recent message of Claude's. |
 | `/pin <keyword>` | Pins the most recent message of Claude's that contains the keyword. |
 | `/unpin` | Pick a pin to remove. |
