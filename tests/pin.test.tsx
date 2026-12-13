@@ -72,6 +72,29 @@ test('unpinning the last pin closes the pane', async ($, on) => {
   expect(closed).toEqual(['pins'])
 })
 
+for (const { reason, expected } of [
+  { reason: 'clear', expected: ['pins'] },
+  { reason: 'other', expected: [] },
+] as const) {
+  test(`session.end (${reason}) closes ${expected.length} panes and keeps the stored pins`, async ($, on) => {
+    const closed: string[] = []
+    let writes = 0
+    on('session.end', (_, e) => ({ sessionId: e.sessionId }))
+    on('state.set', () => {
+      writes += 1
+      return { value: { isSet: true, version: 2 } }
+    })
+    on('ui.close', (_, e) => {
+      closed.push(e.id)
+      return { value: undefined }
+    })
+
+    await $.session.end({ reason, sessionId: 's1', resume: { id: 's1' } })
+    expect(closed).toEqual([...expected])
+    expect(writes).toBe(0)
+  })
+}
+
 const replies: SessionMessage[] = [
   { role: 'user', text: 'Explain item 1', toolUses: [], uuid: 'u1' },
   { role: 'assistant', text: 'some reply', toolUses: [], uuid: 'a1' },
