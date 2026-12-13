@@ -8,7 +8,7 @@
   html, body { width: 1280px; height: 720px; overflow: hidden; }
   body {
     background: radial-gradient(ellipse at 30% 20%, #2a2f45 0%, #14161f 70%);
-    font-family: "JetBrains Mono", "IPAGothic", "Noto Color Emoji", monospace;
+    font-family: "JetBrains Mono", Menlo, "IPAGothic", "Noto Color Emoji", monospace;
     color: #e6e6e6;
   }
   .scene { position: absolute; inset: 0; display: none; }
@@ -19,14 +19,14 @@
   .card.on { display: flex; }
   .card h1 { font-size: 88px; letter-spacing: 2px; color: #fff; }
   .card h1 span { color: #e8916b; }
-  .card .sub { margin-top: 18px; font-size: 26px; color: #c9cbd6; font-family: "DejaVu Sans", sans-serif; }
+  .card .sub { margin-top: 18px; font-size: 26px; color: #c9cbd6; font-family: "DejaVu Sans", "Helvetica Neue", sans-serif; }
   .card .tag { margin-top: 10px; font-size: 18px; color: #8a8fa3; }
-  .end h2 { font-size: 30px; color: #fff; font-family: "DejaVu Sans", sans-serif; margin-bottom: 18px; }
+  .end h2 { font-size: 30px; color: #fff; font-family: "DejaVu Sans", "Helvetica Neue", sans-serif; margin-bottom: 18px; }
   .end .install { font-size: 20px; background: #0d0f15; border: 1px solid #3a3f55; border-radius: 10px; padding: 16px 26px; color: #9fe39f; }
   .end table { margin-top: 30px; border-collapse: collapse; font-size: 18px; }
   .end td { padding: 7px 18px; text-align: left; border-bottom: 1px solid #2b2f40; }
   .end td:first-child { color: #e8916b; }
-  .end td:last-child { color: #c9cbd6; font-family: "DejaVu Sans", sans-serif; }
+  .end td:last-child { color: #c9cbd6; font-family: "DejaVu Sans", "Helvetica Neue", sans-serif; }
 
   /* terminal window */
   .win {
@@ -40,6 +40,7 @@
   .body { flex: 1; display: flex; min-height: 0; font-size: 15px; line-height: 22px; }
   .chat { flex: 1; display: flex; flex-direction: column; padding: 10px 18px 8px; min-width: 0; }
   .log { flex: 1; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; }
+  .ln.focused { background: #34503c; }
   .ln { white-space: pre; min-height: 22px; }
   .user { background: #2a2c37; color: #d8d8e0; margin: 6px 0; padding: 2px 6px; border-radius: 3px; }
   .dot { color: #fff; }
@@ -50,11 +51,6 @@
   .hl { color: #e8916b; }
   .ok { color: #4fc86b; }
 
-  .ask { border-top: 1px solid #5865a8; padding: 8px 4px 4px; margin-top: 6px; }
-  .ask .hd { display: inline-block; background: #5865a8; color: #fff; padding: 0 8px; border-radius: 3px; margin-bottom: 4px; }
-  .ask .q { color: #fff; font-weight: bold; margin-bottom: 4px; }
-  .ask .opt { white-space: pre; color: #c9cbd6; }
-  .ask .opt.sel { color: #8fa6ff; }
   .complete { padding: 4px 6px 0; }
   .complete .row { white-space: pre; color: #8fa6ff; }
   .complete .row .d { color: #8a8fa3; }
@@ -66,16 +62,20 @@
   .pane { flex: none; overflow: hidden; border-left: 1px solid #3a3f55; background: #1c1e27; }
   .pane .in { width: 440px; padding: 10px 16px; }
   .pane .ph { color: #e8916b; font-weight: bold; border-bottom: 1px solid #3a3f55; padding-bottom: 6px; margin-bottom: 10px; }
+  .picker .q { font-weight: bold; }
+  .picker .opt span { white-space: pre-wrap; }
+  .picker .opt.sel span { background: #d8d8e0; color: #1c1e27; }
+  .picker .hint { color: #8a8fa3; }
   .pin { margin-bottom: 16px; }
   .pin .n { font-weight: bold; margin-bottom: 2px; }
   .pin .md { white-space: pre-wrap; color: #d8d8e0; }
 
   .caption {
     position: absolute; left: 0; right: 0; top: 628px; height: 70px; display: flex; align-items: center; justify-content: center;
-    font-family: "DejaVu Sans", sans-serif; font-size: 27px; color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,.6);
+    font-family: "DejaVu Sans", "Helvetica Neue", sans-serif; font-size: 27px; color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,.6);
     transition: none;
   }
-  .caption code { font-family: "JetBrains Mono", monospace; color: #e8916b; background: rgba(232,145,107,.12); padding: 0 8px; border-radius: 5px; margin: 0 4px; }
+  .caption code { font-family: "JetBrains Mono", Menlo, monospace; color: #e8916b; background: rgba(232,145,107,.12); padding: 0 8px; border-radius: 5px; margin: 0 4px; }
 </style>
 </head>
 <body>
@@ -107,7 +107,7 @@
         <div class="input" id="input"></div>
         <div class="foot" id="foot">? for shortcuts</div>
       </div>
-      <div class="pane" id="pane"><div class="in"><div class="ph">Pinned</div><div id="pins"></div></div></div>
+      <div class="pane" id="pane"><div class="in" id="paneBody"></div></div>
     </div>
   </div>
   <div class="caption" id="caption"></div>
@@ -121,19 +121,22 @@ const say = text => L('<span class="dot">●</span> ' + text)
 const tool = text => L('<span class="dot g">●</span> ' + text)
 const res = text => L('<span class="dim">  ⎿  ' + text + '</span>')
 const plain = (text, cls = '') => L(text, cls)
+const message = (id, lines) => lines.map(l => ({ ...l, message: id }))
 
 const REVIEW = [
+  ...message('review', [
   say('Here is the review. I found 4 issues:'),
   plain('  1. <span class="hl">auth.ts:42</span> Token expiry check is reversed'),
   plain('  2. <span class="hl">api.ts:88</span>  No response is sent on error'),
   plain('  3. <span class="hl">db.ts:15</span>   The connection is never closed'),
   plain('  4. <span class="hl">utils.ts:7</span> An unused import is left'),
+  ]),
   plain(''),
 ]
 const REVIEW_MD = 'Here is the review. I found 4 issues:\n\n1. auth.ts:42 Token expiry check is reversed\n2. api.ts:88  No response is sent on error\n3. db.ts:15   The connection is never closed\n4. utils.ts:7 An unused import is left'
 
 const FIX1 = [
-  say('I\'ll start with issue 1. Checking line 42 of auth.ts.'),
+  ...message('start', [say('I\'ll start with issue 1. Checking line 42 of auth.ts.')]),
   tool('<b>Read</b>(src/auth.ts)'),
   res('Read 120 lines'),
   tool('<b>Update</b>(src/auth.ts)'),
@@ -143,12 +146,16 @@ const FIX1 = [
   plain('      <span class="dim">42</span> - return token.expiresAt &lt; now', 'del'),
   plain('      <span class="dim">42</span> + return token.expiresAt &gt; now', 'add'),
   plain('      <span class="dim">43</span> }'),
-  say('Running the tests.'),
+  ...message('tests', [say('Running the tests.')]),
   tool('<b>Bash</b>(npm test)'),
   res('<span class="ok">✓</span> auth.test.ts (12 tests)'),
   res('<span class="ok">✓</span> api.test.ts (8 tests)'),
-  res('Tests  20 passed (20)'),
-  say('Fixed auth.ts and the tests pass. Issue 2 is next.'),
+  res('<span class="ok">✓</span> db.test.ts (9 tests)'),
+  res('<span class="ok">✓</span> utils.test.ts (6 tests)'),
+  res('<span class="ok">✓</span> routes.test.ts (14 tests)'),
+  res('<span class="ok">✓</span> session.test.ts (7 tests)'),
+  res('Tests  56 passed (56)'),
+  ...message('fixed', [say('Fixed auth.ts and the tests pass. Issue 2 is next.')]),
   plain(''),
 ]
 
@@ -163,17 +170,16 @@ const FIX2 = [
   plain('      <span class="dim">90</span> +   return', 'add'),
   plain('      <span class="dim">91</span>   }'),
   tool('<b>Bash</b>(npm test)'),
-  res('Tests  21 passed (21)'),
+  res('Tests  57 passed (57)'),
   say('Fixed issue 2. Moving on to issue 3 in db.ts.'),
   plain(''),
 ]
 
-const ASK_OPTS = [
-  '1: Fixed auth.ts and the tests pass. Issue 2 is next.',
-  '2: Running the tests.',
-  '3: I\'ll start with issue 1. Checking line 42 of auth.ts.',
-  '4: Here is the review. I found 4 issues: 1. auth.ts:42 The…',
-  '5. Type something.',
+const CANDIDATES = [
+  { message: 'fixed', preview: 'Fixed auth.ts and the tests pass. Issue 2 is next.' },
+  { message: 'tests', preview: 'Running the tests.' },
+  { message: 'start', preview: 'I\'ll start with issue 1. Checking line 42 of auth.ts.' },
+  { message: 'review', preview: 'Here is the review. I found 4 issues: 1. auth.ts:42 Tok…' },
 ]
 
 // ---- timeline -------------------------------------------------------------
@@ -213,14 +219,14 @@ caption('<code>/pin</code> lets you pick an earlier message and pin it')
 type('/pin', 8)
 at(900, s => { s.popup = { kind: 'complete' } })
 submit(plain('<span class="dim">&gt; /pin</span>'), 300)
-at(1500, s => { s.popup = { kind: 'ask', sel: 0 } })
-caption('Choose from the 4 most recent, or type a number or keyword')
-at(450, s => { s.popup = { kind: 'ask', sel: 1 } })
-at(450, s => { s.popup = { kind: 'ask', sel: 2 } })
-at(1300, s => { s.popup = { kind: 'ask', sel: 3 } })
-at(0, s => { s.popup = null; s.log.push(res('Pinned: Here is the review. I found 4 issues: 1…'), plain('')) })
-caption('The message stays in a pane beside the chat')
-at(600, (s, t) => { s.pane = t / 600; s.pins = [REVIEW_MD] })
+at(400, (s, t) => { s.popup = null; s.pane = t / 400; s.picking = 0 })
+wait(1300)
+caption('Move with ↑↓: the message lights up in the conversation')
+at(900, s => { s.picking = 1 })
+at(1100, s => { s.picking = 2 })
+at(2600, s => { s.picking = 3 })
+caption('Press Enter and it stays in a pane beside the chat')
+at(0, s => { s.picking = null; s.pins = [REVIEW_MD]; s.log.push(res('Pinned: Here is the review. I found 4 issues: 1…'), plain('')) })
 wait(2600)
 // continue working
 caption('Keep working: the list stays in view')
@@ -252,7 +258,7 @@ const $ = id => document.getElementById(id)
 const ease = x => x < 0 ? 0 : x > 1 ? 1 : 1 - Math.pow(1 - x, 3)
 
 function stateAt(ms) {
-  const s = { scene: 'term', log: [], input: '', popup: null, pane: 0, pins: [], captionText: '' }
+  const s = { scene: 'term', log: [], input: '', popup: null, picking: null, pane: 0, pins: [], captionText: '' }
   for (const st of steps) {
     if (ms < st.start) break
     st.fn(s, Math.min(ms - st.start, st.dur))
@@ -261,12 +267,29 @@ function stateAt(ms) {
   return s
 }
 
+const picker = selected => '<div class="picker"><div class="q">Pin which message?</div>' +
+  CANDIDATES.map((c, i) => `<div class="opt ${i === selected ? 'sel' : ''}"><span>${i + 1}: ${esc(c.preview)}</span></div>`).join('') +
+  '<div class="hint">Number (newest = 1) or keyword</div>' +
+  '<div class="hint">↑↓ to highlight a message · Enter to pin · Esc to cancel</div></div>'
+
+const pinned = pins => '<div class="ph">Pinned</div>' +
+  pins.map((p, i) => `<div class="pin"><div class="n">📌 ${i + 1}</div><div class="md">${esc(p)}</div></div>`).join('')
+
+function revealFocused() {
+  const first = document.querySelector('.ln.focused')
+  if (!first) return
+  const hidden = $('log').getBoundingClientRect().top - first.getBoundingClientRect().top
+  if (hidden <= 0) return
+  for (const line of $('log').children) line.style.transform = `translateY(${hidden + 22}px)`
+}
+
 function render(ms) {
   const s = stateAt(ms)
   $('title').classList.toggle('on', s.scene === 'title')
   $('end').classList.toggle('on', s.scene === 'end')
   $('term').classList.toggle('on', s.scene === 'term')
-  $('log').innerHTML = s.log.map(l => `<div class="ln ${l.cls}">${l.html}</div>`).join('')
+  const focused = s.picking === null ? null : CANDIDATES[s.picking].message
+  $('log').innerHTML = s.log.map(l => `<div class="ln ${l.cls} ${focused && l.message === focused ? 'focused' : ''}">${l.html}</div>`).join('')
   const blink = Math.floor(ms / 530) % 2 === 0 || s.input !== ''
   $('input').innerHTML = '&gt; ' + esc(s.input) + (blink ? '<span class="cur"></span>' : '')
   let pop = ''
@@ -274,17 +297,12 @@ function render(ms) {
     pop = '<div class="complete">' +
       '<div class="row">/pin    <span class="d">Pin one of Claude\'s messages (/pin [N back | keyword])</span></div>' +
       '<div class="row"><span class="d">/pins   Open the pinned pane</span></div></div>'
-  } else if (s.popup && s.popup.kind === 'ask') {
-    pop = '<div class="ask"><div class="hd">☐ Pin</div>' +
-      '<div class="q">Which message do you want to pin? (Type a number or keyword under Other)</div>' +
-      ASK_OPTS.map((o, i) => `<div class="opt ${i === s.popup.sel ? 'sel' : ''}">${i === s.popup.sel ? '❯' : ' '} ${esc(i < 4 ? (i + 1) + '. ' + o : o)}</div>`).join('') +
-      '</div>'
   }
   $('popup').innerHTML = pop
-  $('foot').textContent = s.popup && s.popup.kind === 'ask' ? 'Enter to select · ↑/↓ to navigate · Esc to cancel' : '? for shortcuts'
   $('pane').style.width = Math.round(ease(s.pane) * 440) + 'px'
   $('pane').style.borderLeftWidth = s.pane > 0 ? '1px' : '0'
-  $('pins').innerHTML = s.pins.map((p, i) => `<div class="pin"><div class="n">📌 ${i + 1}</div><div class="md">${esc(p)}</div></div>`).join('')
+  $('paneBody').innerHTML = s.picking !== null ? picker(s.picking) : pinned(s.pins)
+  revealFocused()
   $('caption').innerHTML = s.scene === 'term' ? s.captionText : ''
 }
 window.render = render
