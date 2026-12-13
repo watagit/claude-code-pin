@@ -43,6 +43,12 @@ export const register: Register = (on, options) => {
     return next(e)
   })
 
+  on('session.end', async ($, e, next) => {
+    // Leave the stored pins alone: writing here would drop them from the cleared conversation's --resume.
+    if (e.reason === 'clear') await $.ui.close({ id: PANE })
+    return next(e)
+  })
+
   on('command.run', { command: 'pin' }, async ($, e) => {
     paneLang = await resolveLang($, options)
     const t = MESSAGES[paneLang]

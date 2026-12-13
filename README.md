@@ -37,7 +37,7 @@ claude plugin install pin --marketplace watagit/claude-code-pin
 | `/unpin all` | Removes every pin. |
 | `/pins` | Reopens the pane. |
 
-The pane closes when the last pin is removed. Pins are kept with the conversation, so they come back with `--resume`.
+The pane closes when the last pin is removed or the session is cleared with `/clear`. Pins are kept with the conversation, so they come back with `--resume`.
 
 The pane docks beside the chat when the terminal is wide enough (about 110–144 columns).
 
