@@ -1,3 +1,6 @@
+[![reach](https://raw.githubusercontent.com/karanb192/awesome-claude-code-mods/main/badges/watagit--claude-code-pin--pin-reach.svg)](https://mods.aidojo.si/mods/watagit--claude-code-pin--pin/)
+[![validates](https://raw.githubusercontent.com/karanb192/awesome-claude-code-mods/main/badges/watagit--claude-code-pin--pin-validates.svg)](https://mods.aidojo.si/mods/watagit--claude-code-pin--pin/)
+
 # pin
 
 A Claude Code mod that pins any of Claude's recent messages to a pane beside the chat.
